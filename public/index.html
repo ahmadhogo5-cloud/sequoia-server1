@@ -6,39 +6,58 @@
 
 <meta charset="UTF-8">
 
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta
+    name="viewport"
+    content="width=device-width, initial-scale=1.0"
+>
 
-<title>ID Extractor</title>
+<title>Public Web ID Crawler</title>
 
 <style>
 
 body {
-    font-family: Arial, sans-serif;
-    background: #f4f6f8;
     margin: 0;
     padding: 20px;
+    background: #f4f6f8;
+    font-family: Arial, sans-serif;
 }
 
 .container {
-    max-width: 900px;
+    width: 100%;
+    max-width: 950px;
     margin: auto;
-    background: white;
     padding: 25px;
+    box-sizing: border-box;
+    background: white;
     border-radius: 16px;
-    box-shadow: 0 4px 20px rgba(0,0,0,0.1);
+    box-shadow: 0 4px 20px rgba(0,0,0,0.10);
 }
 
 h2 {
     text-align: center;
+    margin-top: 0;
 }
 
-input {
+.description {
+    color: #555;
+    line-height: 1.7;
+}
+
+textarea {
     width: 100%;
-    padding: 14px;
     box-sizing: border-box;
-    border: 1px solid #ccc;
     border-radius: 10px;
-    font-size: 16px;
+    padding: 14px;
+    font-family: monospace;
+    font-size: 15px;
+    resize: vertical;
+}
+
+#urlInput {
+    height: 180px;
+    border: 1px solid #ccc;
+    direction: ltr;
+    text-align: left;
 }
 
 button {
@@ -66,33 +85,73 @@ button {
     color: white;
 }
 
+.stats {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    margin-top: 15px;
+}
+
+.stat {
+    padding: 15px;
+    background: #f1f5f9;
+    border-radius: 10px;
+    text-align: center;
+}
+
+.statNumber {
+    font-size: 22px;
+    font-weight: bold;
+}
+
+.statLabel {
+    margin-top: 5px;
+    color: #555;
+}
+
 #status {
     margin-top: 15px;
     padding: 12px;
-    background: #f1f5f9;
+    background: #eef2ff;
     border-radius: 10px;
-}
-
-#count {
-    font-weight: bold;
-    margin-top: 8px;
+    word-break: break-word;
 }
 
 #results {
-    width: 100%;
     height: 450px;
     margin-top: 15px;
-    box-sizing: border-box;
     background: #111;
     color: #00ff88;
     border: none;
-    border-radius: 10px;
-    padding: 15px;
-    font-family: monospace;
-    font-size: 15px;
     direction: ltr;
     text-align: left;
-    resize: vertical;
+}
+
+#errorBox {
+    margin-top: 15px;
+    padding: 12px;
+    background: #fff1f2;
+    border-radius: 10px;
+    display: none;
+}
+
+#errorResults {
+    width: 100%;
+    height: 150px;
+    margin-top: 10px;
+    background: #fff;
+    color: #991b1b;
+    border: 1px solid #fecaca;
+    direction: ltr;
+    text-align: left;
+}
+
+@media (max-width: 600px) {
+
+    .stats {
+        grid-template-columns: 1fr;
+    }
+
 }
 
 </style>
@@ -104,22 +163,27 @@ button {
 <div class="container">
 
 <h2>
-ID Extractor
+Public Web ID Crawler
 </h2>
 
-<p>
-ضع رابط المصدر المسموح للسيرفر بقراءته:
+<p class="description">
+
+أدخل رابطًا واحدًا أو عدة روابط بداية.
+ضع كل رابط في سطر مستقل.
+
 </p>
 
-<input
-    type="url"
+<textarea
     id="urlInput"
-    placeholder="https://example.com/page"
->
+    placeholder="https://example.com
+https://example.org
+https://another-site.net"
+></textarea>
 
 <button
     class="searchButton"
-    onclick="extractIDs()"
+    id="searchButton"
+    onclick="startCrawl()"
 >
 بدء البحث
 </button>
@@ -128,15 +192,48 @@ ID Extractor
 جاهز
 </div>
 
-<div id="count">
-عدد النتائج: 0
+<div class="stats">
+
+<div class="stat">
+
+<div
+    class="statNumber"
+    id="pageCount"
+>
+0
 </div>
+
+<div class="statLabel">
+الصفحات التي تمت زيارتها
+</div>
+
+</div>
+
+
+<div class="stat">
+
+<div
+    class="statNumber"
+    id="idCount"
+>
+0
+</div>
+
+<div class="statLabel">
+قيم ID
+</div>
+
+</div>
+
+</div>
+
 
 <textarea
     id="results"
     readonly
     placeholder="ستظهر النتائج هنا..."
 ></textarea>
+
 
 <button
     class="copyButton"
@@ -145,6 +242,7 @@ ID Extractor
 نسخ جميع النتائج
 </button>
 
+
 <button
     class="clearButton"
     onclick="clearAll()"
@@ -152,44 +250,152 @@ ID Extractor
 مسح الكل
 </button>
 
+
+<div id="errorBox">
+
+<strong>
+الأخطاء أثناء البحث:
+</strong>
+
+<textarea
+    id="errorResults"
+    readonly
+></textarea>
+
 </div>
+
+</div>
+
 
 <script>
 
-async function extractIDs() {
+async function startCrawl() {
 
-    const urlInput =
-        document.getElementById("urlInput");
-
-    const status =
-        document.getElementById("status");
-
-    const count =
-        document.getElementById("count");
+    const input =
+        document.getElementById(
+            "urlInput"
+        );
 
     const results =
-        document.getElementById("results");
+        document.getElementById(
+            "results"
+        );
 
-    const url =
-        urlInput.value.trim();
+    const status =
+        document.getElementById(
+            "status"
+        );
+
+    const pageCount =
+        document.getElementById(
+            "pageCount"
+        );
+
+    const idCount =
+        document.getElementById(
+            "idCount"
+        );
+
+    const button =
+        document.getElementById(
+            "searchButton"
+        );
+
+    const errorBox =
+        document.getElementById(
+            "errorBox"
+        );
+
+    const errorResults =
+        document.getElementById(
+            "errorResults"
+        );
 
 
-    if (!url) {
+    /*
+    تحويل كل سطر إلى رابط
+    */
+
+    const startUrls =
+        input.value
+        .split(/\r?\n/)
+        .map(
+            value =>
+                value.trim()
+        )
+        .filter(
+            Boolean
+        );
+
+
+    if (
+        startUrls.length === 0
+    ) {
 
         status.textContent =
-            "يرجى إدخال رابط";
+            "أدخل رابط بداية واحدًا على الأقل";
 
         return;
     }
 
 
-    status.textContent =
-        "جاري جلب المصدر والبحث...";
+    /*
+    فحص مبدئي للرابط
+    داخل المتصفح
+    */
 
-    count.textContent =
-        "عدد النتائج: 0";
+    for (
+        const value of startUrls
+    ) {
+
+        try {
+
+            const testURL =
+                new URL(value);
+
+            if (
+                testURL.protocol !== "http:" &&
+                testURL.protocol !== "https:"
+            ) {
+
+                throw new Error();
+            }
+
+        } catch {
+
+            status.textContent =
+                "رابط غير صحيح: " +
+                value;
+
+            return;
+        }
+    }
+
+
+    button.disabled =
+        true;
+
+    button.textContent =
+        "جاري البحث...";
+
+
+    status.textContent =
+        "جاري فحص المواقع والصفحات...";
+
+
+    pageCount.textContent =
+        "0";
+
+    idCount.textContent =
+        "0";
 
     results.value =
+        "";
+
+    errorBox.style.display =
+        "none";
+
+    errorResults.value =
         "";
 
 
@@ -197,17 +403,25 @@ async function extractIDs() {
 
         const response =
             await fetch(
-                "/api/extract",
+                "/api/crawl",
                 {
-                    method: "POST",
+
+                    method:
+                        "POST",
 
                     headers: {
-                        "Content-Type": "application/json"
+
+                        "Content-Type":
+                            "application/json"
                     },
 
-                    body: JSON.stringify({
-                        url: url
-                    })
+                    body:
+                        JSON.stringify(
+                            {
+                                startUrls:
+                                    startUrls
+                            }
+                        )
                 }
             );
 
@@ -216,7 +430,10 @@ async function extractIDs() {
             await response.json();
 
 
-        if (!data.success) {
+        if (
+            !response.ok ||
+            !data.success
+        ) {
 
             throw new Error(
                 data.error ||
@@ -226,40 +443,109 @@ async function extractIDs() {
 
 
         const ids =
-            Array.isArray(data.ids)
+            Array.isArray(
+                data.ids
+            )
             ? data.ids
             : [];
 
 
-        const output =
+        /*
+        @ قبل كل نتيجة
+        */
+
+        results.value =
             ids
             .map(
-                id => "@" + id
+                id =>
+                    "@" + id
             )
             .join("\n");
 
 
-        results.value =
-            output;
+        /*
+        العدادات
+        */
+
+        pageCount.textContent =
+            Number(
+                data.pagesVisited || 0
+            )
+            .toLocaleString();
 
 
-        count.textContent =
-            "عدد النتائج: "
-            +
-            ids.length.toLocaleString();
+        idCount.textContent =
+            ids.length
+            .toLocaleString();
 
 
-        status.textContent =
-            "تم استخراج جميع النتائج";
+        /*
+        الأخطاء التي حدثت
+        في صفحات منفردة
+        */
+
+        const errors =
+            Array.isArray(
+                data.errors
+            )
+            ? data.errors
+            : [];
+
+
+        if (
+            errors.length > 0
+        ) {
+
+            errorBox.style.display =
+                "block";
+
+
+            errorResults.value =
+                errors
+                .map(
+                    item =>
+
+                        item.url +
+                        "\n" +
+                        "→ " +
+                        item.error
+                )
+                .join(
+                    "\n\n"
+                );
+        }
+
+
+        if (
+            data.stoppedBecauseLimit
+        ) {
+
+            status.textContent =
+                "توقف البحث بعد الوصول إلى الحد المحدد لعدد الصفحات.";
+
+        } else {
+
+            status.textContent =
+                "اكتمل البحث بنجاح.";
+        }
 
     }
 
     catch (error) {
 
         status.textContent =
-            "خطأ: "
-            +
+            "خطأ: " +
             error.message;
+
+    }
+
+    finally {
+
+        button.disabled =
+            false;
+
+        button.textContent =
+            "بدء البحث";
 
     }
 
@@ -270,10 +556,14 @@ async function extractIDs() {
 async function copyResults() {
 
     const results =
-        document.getElementById("results");
+        document.getElementById(
+            "results"
+        );
 
 
-    if (!results.value) {
+    if (
+        !results.value
+    ) {
 
         alert(
             "لا توجد نتائج للنسخ"
@@ -285,9 +575,11 @@ async function copyResults() {
 
     try {
 
-        await navigator.clipboard.writeText(
-            results.value
-        );
+        await navigator.clipboard
+            .writeText(
+                results.value
+            );
+
 
         alert(
             "تم نسخ جميع النتائج"
@@ -315,26 +607,41 @@ async function copyResults() {
 
 function clearAll() {
 
-    document
-        .getElementById("urlInput")
-        .value = "";
+    document.getElementById(
+        "urlInput"
+    ).value = "";
 
 
-    document
-        .getElementById("results")
-        .value = "";
+    document.getElementById(
+        "results"
+    ).value = "";
 
 
-    document
-        .getElementById("count")
-        .textContent =
-        "عدد النتائج: 0";
+    document.getElementById(
+        "pageCount"
+    ).textContent = "0";
 
 
-    document
-        .getElementById("status")
-        .textContent =
+    document.getElementById(
+        "idCount"
+    ).textContent = "0";
+
+
+    document.getElementById(
+        "status"
+    ).textContent =
         "جاهز";
+
+
+    document.getElementById(
+        "errorResults"
+    ).value = "";
+
+
+    document.getElementById(
+        "errorBox"
+    ).style.display =
+        "none";
 
 }
 
